@@ -1,6 +1,6 @@
 {
   "name": "goose-manager",
-  "version": "3.2.13",
+  "version": "3.2.14",
   "private": false,
   "license": "MIT",
   "type": "module",
@@ -24,20 +24,20 @@
     "@types/bun": "latest"
   },
   "devDependencies": {
-    "@lucide/vue": "^1.72.0",
+    "@lucide/vue": "^1.93.0",
     "@redgoose/json-editor": "^1.2.7",
-    "@vitejs/plugin-vue": "^6.0.11",
-    "concurrently": "^10.0.7",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "concurrently": "^10.1.0",
     "image-resize": "^1.4.1",
-    "marked": "^18.2.0",
+    "marked": "^18.4.2",
     "ofetch": "^1.5.1",
-    "pinia": "^4.1.0",
-    "sass": "^1.108.2",
-    "terser": "^5.51.2",
-    "vite": "^8.3.8",
-    "vue": "^3.5.45",
+    "pinia": "^4.1.1",
+    "sass": "^2.1.0",
+    "terser": "^5.51.4",
+    "vite": "^8.4.4",
+    "vue": "^3.5.47",
     "vue-advanced-cropper": "^2.8.9",
     "vue-draggable-plus": "^0.6.1",
-    "vue-router": "^5.5.1"
+    "vue-router": "^5.7.2"
   }
 }
