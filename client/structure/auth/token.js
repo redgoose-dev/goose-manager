@@ -1,13 +1,11 @@
 import { dateStore } from '@/store/app.js'
-import { request, formData } from '@/libs/api.js'
-import { authProviderLabel } from '@/libs/assets.js'
+import { request } from '@/libs/api.js'
 
 export async function getIndex()
 {
   const res = await request('/auth/token/', {
     query: {
       order: 'srl DESC',
-      mod: 'provider',
     },
   })
   if (!(res?.data?.index?.length > 0)) return []
@@ -15,10 +13,8 @@ export async function getIndex()
   return res.data.index.map(o => {
     return {
       srl: o.srl,
-      providerSrl: o.provider_srl,
       accessToken: o.access,
       description: o.description,
-      provider: authProviderLabel[o.provider?.code],
       regdate: date.format(o.created_at, 'full'),
     }
   })
@@ -28,7 +24,7 @@ export async function createToken(data)
 {
   await request('/auth/token/', {
     method: 'put',
-    body: formData(data),
+    body: { description: data.description.trim() },
   })
 }
 
@@ -36,7 +32,7 @@ export async function editToken(srl, data)
 {
   await request(`/auth/token/${srl}/`, {
     method: 'patch',
-    body: formData(data),
+    body: { description: data.description.trim() },
   })
 }
 

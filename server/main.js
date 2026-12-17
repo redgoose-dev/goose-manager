@@ -6,7 +6,8 @@ import zoneCheckOut from './endpoints/zone/checkout.js'
 import zoneReady from './endpoints/zone/ready.js'
 import getPreference from './endpoints/zone/get-preference.js'
 import updatePreference from './endpoints/zone/update-preference.js'
-import login from './endpoints/zone/login.js'
+import passkeyOptions from './endpoints/zone/passkey-options.js'
+import login, { verifyPasskey } from './endpoints/zone/login.js'
 import renew from './endpoints/zone/renew.js'
 import download from './endpoints/zone/download.js'
 
@@ -24,7 +25,6 @@ const routes = {
     POST: zoneReady,
   },
   '/zone/checkin/': {
-    GET: zoneCheckIn,
     POST: zoneCheckIn,
   },
   '/zone/checkout/': {
@@ -36,6 +36,12 @@ const routes = {
   },
   '/zone/login/': {
     POST: login,
+  },
+  '/zone/passkey/login/options/': {
+    POST: passkeyOptions,
+  },
+  '/zone/passkey/login/verify/': {
+    POST: verifyPasskey,
   },
   '/zone/renew/': {
     POST: renew,

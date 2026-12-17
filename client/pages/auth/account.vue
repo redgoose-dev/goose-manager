@@ -3,7 +3,8 @@
   <PageHeader module="account"/>
   <Tab
     :items="[
-      { label: '계정 프로바이더', link: '/auth/account/', icon: 'lock-keyhole' },
+      { label: '계정 관리', link: '/auth/account/accounts/', icon: 'users' },
+      { label: '패스키', link: '/auth/account/passkey/', icon: 'fingerprint' },
       { label: '공개 토큰', link: '/auth/account/token/', icon: 'key-round' },
     ]"
     class="tab"/>

@@ -1,10 +1,8 @@
-import ServiceError from '../../extends/ServerError.js'
 import * as api from '../../libs/api.js'
 import { onRequest, onResponse, printMessage } from '../../libs/server.js'
 import { isDev } from '../../libs/server.js'
 import { getPreferenceData } from './get-preference.js'
 
-const { URL_PATH } = Bun.env
 const dev = isDev()
 
 /**
@@ -26,13 +24,9 @@ async function ready(req, ctx)
     const res = await api.request('/auth/ready-login/', {
       request: req,
       method: 'post',
-      body: { redirect_uri: URL_PATH + '/zone/checkin/' },
     })
     const { content } = res
-    if (content.data?.length > 0)
-    {
-      _data.providers = content.data
-    }
+    _data.methods = content.data || []
     // get preference
     const _preference = await getPreferenceData()
     _data.preference = {

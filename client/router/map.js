@@ -14,13 +14,20 @@ const auth = [
   {
     path: '/auth/account/',
     name: 'AuthAccount',
+    redirect: '/auth/account/accounts/',
     component: () => import('../pages/auth/account.vue'),
     meta: { active: 'account' },
     children: [
       {
-        path: '',
-        name: 'AuthAccountProviders',
-        component: () => import('../pages/auth/account/provider.vue'),
+        path: 'passkey',
+        name: 'AuthPasskeys',
+        component: () => import('../pages/auth/account/passkey.vue'),
+        meta: { active: 'account' },
+      },
+      {
+        path: 'accounts',
+        name: 'AuthAccounts',
+        component: () => import('../pages/auth/account/accounts.vue'),
         meta: { active: 'account' },
       },
       {

@@ -129,7 +129,7 @@ const _mainNav = computed(() => {
   return navigation
 })
 const _profile = computed(() => {
-  const { avatar, email, uid, name } = auth.provider
+  const { avatar, email, uid, name } = auth.account
   return {
     id: uid,
     name,

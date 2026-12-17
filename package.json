@@ -26,6 +26,7 @@
   "devDependencies": {
     "@lucide/vue": "^1.93.0",
     "@redgoose/json-editor": "^1.2.7",
+    "@simplewebauthn/browser": "13",
     "@vitejs/plugin-vue": "^6.1.1",
     "concurrently": "^10.1.0",
     "image-resize": "^1.4.1",

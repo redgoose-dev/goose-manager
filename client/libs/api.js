@@ -2,90 +2,37 @@ import { $fetch } from 'ofetch'
 import { authStore } from '../store/auth.js'
 import { filterObjectToQuery } from './object.js'
 import ServiceError from './ServiceError.js'
-import { triggerEvent } from './util.js'
-
-const { DEV } = import.meta.env
-
-function _fetch(url, options)
-{
-  return new Promise((resolve, reject) => {
-    $fetch(url, {
-      onResponse: ({ request, response, options }) => {
-        // console.warn('[ON_RESPONSE]', response)
-        if (!response.ok) return
-        resolve({
-          status: response.status,
-          data: response._data,
-        })
-      },
-      onResponseError: ({ request, response, options }) => {
-        // console.error('[ON_RESPONSE_ERROR]', response)
-        reject({
-          status: response.status,
-          message: response._data,
-        })
-      },
-      ...options,
-    }).then()
-  })
-}
 
 /**
- * request api
- * @param {string} url
- * @param {object} options
- * @param {boolean} retried 재발급으로 다시 시도했는지 여부
- * @return {Promise<object>}
+ * 비밀번호 확인 등 세션 만료 외의 401을 반환하는 요청은 autoRenew: false로 호출한다.
  */
 export async function request(url, options = {}, retried = false)
 {
   const auth = authStore()
+  const { token, apiUrl, account } = auth
+  if (!apiUrl || !token) throw new ServiceError('Missing session.', { status: 401 })
+  const { method, query, body, headers, autoRenew = true } = options
   try
   {
-    if (!auth.apiUrl) new Error('No API url')
-    if (!auth.token) new Error('No token')
-    const { method, query, body, headers } = options
-    let _options = {
-      baseURL: auth.apiUrl,
+    return await $fetch(url, {
+      baseURL: apiUrl,
       method,
-      headers: {
-        'Authorization': auth.token,
-        ...headers,
-      },
+      headers: { Authorization: token, ...headers },
       query: query ? filterObjectToQuery(query) : undefined,
       body,
       retry: 0,
       timeout: 15000,
-    }
-    const res = await _fetch(url, _options)
-    return res.data
+    })
   }
   catch (e)
   {
-    if (e instanceof Error)
+    if (autoRenew && !retried && e.status === 401 && auth.token && account === auth.account)
     {
-      throw new ServiceError(e.message, { error: e })
+      // 이미 갱신된 뒤 도착한 401은 새 토큰으로 한 번만 재시도한다.
+      if (auth.token === token) await auth.renew()
+      if (auth.account?.srl === account?.srl) return request(url, options, true)
     }
-    else
-    {
-      const { status, message } = e
-      if (!retried && status === 401 && auth.token)
-      {
-        try
-        {
-          await auth.renew()
-        }
-        catch(_e)
-        {
-          throw new ServiceError('Failed renew token', { status: 401 })
-        }
-        return await request(url, options, true)
-      }
-      else
-      {
-        throw new ServiceError(message, { status })
-      }
-    }
+    throw new ServiceError(e.data || e.message, { status: e.status, error: e })
   }
 }
 
@@ -95,23 +42,37 @@ export async function request(url, options = {}, retried = false)
  * @param {object} options
  * @return {Promise<any>}
  */
-export function upload(options = {})
+export function upload(options = {}, retried = false)
 {
   const { method, url, data, onProgress, onComplete, onError } = options
   const auth = authStore()
+  const { token, account } = auth
   const xhr = new XMLHttpRequest()
   const _formData = formData(data)
   xhr.upload.addEventListener('progress', (e) => {
     if (e.lengthComputable) onProgress(e.total, e.loaded)
   })
-  xhr.addEventListener('load', () => {
-    onComplete(JSON.parse(xhr.responseText))
+  xhr.addEventListener('load', async () => {
+    try
+    {
+      if (xhr.status === 401 && !retried && auth.token && account === auth.account)
+      {
+        if (auth.token === token) await auth.renew()
+        if (account === auth.account) return upload(options, true)
+      }
+      if (xhr.status >= 400) throw new ServiceError(xhr.responseText, { status: xhr.status })
+      onComplete(JSON.parse(xhr.responseText))
+    }
+    catch (error)
+    {
+      onError(error)
+    }
   })
   xhr.addEventListener('error', (e) => {
     onError(e)
   })
   xhr.open(method, `${auth.apiUrl}${url}`)
-  xhr.setRequestHeader('Authorization', auth.token)
+  xhr.setRequestHeader('Authorization', token)
   xhr.send(_formData)
 }
 
@@ -156,55 +117,4 @@ export function checkForms(src)
   Object.keys(src).forEach(key => {
     if (!!src[key].error) throw new Error(src[key].error)
   })
-}
-
-/**
- * 인증용 웹소켓
- * @param {string} provider
- * @param {object} options
- * @return {EventTarget}
- */
-export function webSocketAuth(provider, options = {})
-{
-  const auth = authStore()
-  if (!auth.apiUrl) new Error('No API url')
-  if (!auth.token) new Error('No token')
-  const eventTarget = new EventTarget()
-  // const socketId = `socket-${Math.random().toString(36).slice(3,12)}`
-  const ws = new WebSocket(`${auth.apiUrl}/auth/ws/authorize/`)
-  let session = ''
-  ws.addEventListener('open', () => {
-    if (DEV) console.log('⭐ Start connect WebSocket.')
-  })
-  ws.addEventListener('message', (e) => {
-    const data = JSON.parse(e.data)
-    switch (data.mode)
-    {
-      case 'AUTH_OPEN':
-        session = data.session
-        ws.send(JSON.stringify({
-          mode: 'AUTH_START',
-          provider,
-          session,
-          redirect_uri: auth.url,
-          access_token: auth.token,
-        }))
-        break
-      case 'AUTH_LINK':
-        triggerEvent(eventTarget, 'start', data)
-        break
-      case 'AUTH_ERROR':
-        triggerEvent(eventTarget, 'error', data)
-        break
-      case 'AUTH_COMPLETE':
-        triggerEvent(eventTarget, 'complete', data)
-        break
-    }
-  })
-  ws.addEventListener('close', (e) => {
-    if (DEV) console.log('🚫 Close connect WebSocket.')
-    triggerEvent(eventTarget, 'close')
-    ws.close()
-  })
-  return eventTarget
 }

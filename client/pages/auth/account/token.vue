@@ -2,19 +2,22 @@
 <article>
   <Loading v-if="state.loading"/>
   <template v-else-if="state.tokens.length > 0">
-    <p class="token-total">
+    <p class="items-total">
       총 <strong>{{state.tokens.length}}개</strong>의 공개 토큰이 등록되어 있습니다.
     </p>
-    <ul class="tokens">
-      <li v-for="(o,k) in state.tokens" class="token">
+    <ul class="items">
+      <li
+        v-for="o in state.tokens"
+        :key="o.srl"
+        class="item item--token">
         <dl class="body">
           <dt>
-            <label :for="`access-token_${k}`">엑세스 토큰</label>
+            <label :for="`access-token_${o.srl}`">액세스 토큰</label>
           </dt>
           <dd>
             <FormKeyword
               :model-value="o.accessToken"
-              :id="`access-token_${k}`"
+              :id="`access-token_${o.srl}`"
               :readonly="true"
               :use-submit="true"
               icon-submit="clipboard"
@@ -27,7 +30,7 @@
             <p class="description">{{o.description}}</p>
           </dd>
           <dd class="meta">
-            <span>{{o.provider}}</span>
+            <span>{{auth.account?.uid}}</span>
             <span>{{o.regdate}}</span>
           </dd>
         </dl>
@@ -41,24 +44,27 @@
             @click="controlPostToken(true, o)"/>
           <ButtonIcon
             type="button"
-            title="만료"
+            title="폐기"
+            :disabled="state.deleting"
             icon-name="trash-2"
             color="transparent"
             class="button-delete"
-            @click="onClickDeleteToken(o.srl, k)"/>
+            @click="onClickDeleteToken(o.srl)"/>
         </nav>
       </li>
     </ul>
   </template>
-
-  <Empty v-else title="no data"/>
+  <Empty
+    v-else
+    title="No Token"
+    message="발급한 공개 토큰이 없습니다."/>
   <Controller>
     <template #right>
       <ButtonBasic
         color="key"
         icon-left="key-round"
         @click="controlPostToken(true)">
-        공개 토큰 만들기
+        공개용 토큰 만들기
       </ButtonBasic>
     </template>
   </Controller>
@@ -69,7 +75,7 @@
       :shortcut="true"
       @close="controlPostToken(false)">
       <ModalWindow
-        class="post-provider-window">
+        class="post-token-window">
         <PostToken
           :data="state.postToken.data"
           @submit="onSubmitPostToken"
@@ -82,14 +88,14 @@
 
 <script setup>
 import { reactive, onMounted, inject } from 'vue'
-import { getIndex, deleteToken } from '../../../structure/auth/token.js'
-import { copyToClipboard } from '../../../libs/util.js'
-import { Loading, Empty } from '../../../components/content/index.js'
-import { Controller } from '../../../components/navigation/index.js'
-import { ButtonBasic, ButtonIcon } from '../../../components/button/index.js'
-import { FormKeyword } from '../../../components/forms/index.js'
-import { Modal, ModalWindow } from '../../../components/modal/index.js'
-import PostToken from '../../../components/pages/auth/post-token.vue'
+import { getIndex, deleteToken } from '@/structure/auth/token.js'
+import { copyToClipboard } from '@/libs/util.js'
+import { Loading, Empty } from '@/components/content/index.js'
+import { Controller } from '@/components/navigation/index.js'
+import { ButtonBasic, ButtonIcon } from '@/components/button/index.js'
+import { FormKeyword } from '@/components/forms/index.js'
+import { Modal, ModalWindow } from '@/components/modal/index.js'
+import PostToken from '@/components/pages/auth/post-token.vue'
 
 const toast = inject('toast')
 const auth = inject('auth')
@@ -97,6 +103,7 @@ const error = inject('error')
 const errorPath = [ 'pages', 'auth', 'account', 'token.vue' ]
 const state = reactive({
   loading: true,
+  deleting: false,
   tokens: [],
   postToken: {
     open: false,
@@ -128,11 +135,11 @@ async function _fetch(useToast)
   }
 }
 
-function copyTokenToClipboard(token)
+async function copyTokenToClipboard(token)
 {
   try
   {
-    copyToClipboard(token)
+    await copyToClipboard(token)
     toast.add('클립보드에 복사했습니다.', 'success').then()
   }
   catch (e)
@@ -147,12 +154,24 @@ function controlPostToken(sw, data)
   state.postToken.open = sw
 }
 
-async function onClickDeleteToken(srl, idx)
+async function onClickDeleteToken(srl)
 {
-  if (!confirm('정말로 토큰을 삭제할까요?')) return
-  await deleteToken(srl)
-  state.tokens.splice(idx, 1)
-  toast.add('토큰을 삭제했습니다.', 'success').then()
+  if (state.deleting || !confirm('공개 토큰을 폐기할까요? 이 토큰을 사용하는 서비스는 즉시 접근할 수 없게 됩니다.')) return
+  state.deleting = true
+  try
+  {
+    await deleteToken(srl)
+    state.tokens = state.tokens.filter(item => item.srl !== srl)
+    toast.add('토큰을 폐기했습니다.', 'success')
+  }
+  catch
+  {
+    toast.add('토큰을 폐기하지 못했습니다.', 'error')
+  }
+  finally
+  {
+    state.deleting = false
+  }
 }
 
 function onSubmitPostToken(mode)
@@ -164,4 +183,4 @@ function onSubmitPostToken(mode)
 }
 </script>
 
-<style src="./token.scss" lang="scss" scoped></style>
+<style src="./common.scss" lang="scss" scoped></style>

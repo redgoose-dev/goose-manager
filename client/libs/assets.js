@@ -12,12 +12,4 @@ export const articleModeLabel = {
   private: '비공개',
 }
 
-/** @var {object} authProviderLabel */
-export const authProviderLabel = {
-  password: '비밀번호',
-  discord: '디스코드',
-  google: '구글',
-  github: '깃허브',
-}
-
 export const STORAGE_KEY = 'goose-manager'

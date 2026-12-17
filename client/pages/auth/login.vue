@@ -15,28 +15,29 @@
       <h1>{{state.title}}</h1>
       <p>{{state.description}}</p>
     </header>
-    <LoginForm v-if="_usePasswordForm" class="login__forms"/>
-    <LoginQuick v-if="_useQuickLogin" :items="state.providers"/>
+    <LoginForm
+      v-if="_usePasswordForm"
+      :passkey="state.methods.some(item => item.type === 'passkey')"
+      class="login__forms"/>
+    <p v-else>비밀번호로 로그인할 수 있는 계정이 없습니다.</p>
   </div>
 </article>
 </template>
 
 <script setup>
-import { reactive, computed, onMounted, onBeforeUnmount, inject } from 'vue'
+import { reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import ServiceError from '@/libs/ServiceError.js'
 import { localRequest } from '@/libs/api.js'
 import { randomNumber } from '@/libs/strings.js'
 import { modalRootClassName } from '@/libs/assets.js'
 import LoginForm from '@/components/pages/auth/login-form.vue'
-import LoginQuick from '@/components/pages/auth/login-quick.vue'
 import { Loading } from '@/components/content/index.js'
 
-const toast = inject('toast')
 const state = reactive({
   loading: true,
   title: '',
   description: '',
-  providers: [],
+  methods: [],
   theme: {
     blur: false,
     image: '',
@@ -44,13 +45,7 @@ const state = reactive({
   },
 })
 
-const _usePasswordForm = computed(() => {
-  if (!(state.providers.length > 0)) return true
-  return state.providers.some(o => o.name === 'password')
-})
-const _useQuickLogin = computed(() => {
-  return state.providers.filter(o => o.type === 'oauth')?.length > 0
-})
+const _usePasswordForm = computed(() => state.methods.some(item => item.type === 'password'))
 
 onMounted(async () => {
   try
@@ -68,7 +63,7 @@ onMounted(async () => {
       state.title = data.preference.title
       state.description = data.preference.description
     }
-    state.providers = data.providers || []
+    state.methods = data.methods || []
   }
   catch (_e)
   {

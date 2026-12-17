@@ -90,23 +90,6 @@ export function onResponse(req, res, ctx)
 }
 
 /**
- * get form data
- * @param {Request} req
- * @return {Promise<FormData>}
- */
-export async function getFormData(req)
-{
-  try
-  {
-    return await req.formData()
-  }
-  catch (e)
-  {
-    return undefined
-  }
-}
-
-/**
  * get request JSON
  * @param {Request} req
  * @return {Promise<object|null>}

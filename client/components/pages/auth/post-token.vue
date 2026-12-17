@@ -5,8 +5,8 @@
     <p>{{_edit ? '공개 토큰을 수정합니다.' : '새로운 공개 토큰을 만듭니다.'}}</p>
   </header>
   <Fieldset :disabled="state.processing">
-    <Field label="프로바이더">
-      {{_provider}}
+    <Field label="계정">
+      {{auth.account?.uid}}
     </Field>
     <Field label="설명" for="post-description">
       <FormInput
@@ -14,14 +14,15 @@
         v-model="forms.description"
         name="post-description"
         id="post-description"
-        placeholder="토큰 설명를 입력해주세요."
+        placeholder="토큰 설명을 입력해주세요."
+        required
         :maxlength="160"
         class="inline"/>
     </Field>
   </Fieldset>
   <blockquote v-if="!_edit" class="guide">
     <h1>토큰 가이드</h1>
-    <p>엑세스 토큰을 만든후에 코드를 확인할 수 있습니다.</p>
+    <p>공개 토큰은 자동으로 만료되지 않으며 비밀번호를 변경해도 유지됩니다.</p>
   </blockquote>
   <Controller>
     <template #center>
@@ -33,7 +34,7 @@
       </ButtonBasic>
       <ButtonBasic
         type="submit"
-        :disabled="state.processing"
+        :disabled="state.processing || !forms.description.trim()"
         :icon-left="state.processing ? 'loader' : (_edit ? 'edit' : 'check')"
         :rotate-icon="state.processing"
         color="key">
@@ -47,8 +48,6 @@
 <script setup>
 import { ref, reactive, computed, onMounted, inject, nextTick } from 'vue'
 import { createToken, editToken } from '../../../structure/auth/token.js'
-import { authProviderLabel } from '../../../libs/assets.js'
-import { pureObject } from '../../../libs/object.js'
 import { Fieldset, Field } from '../../forms/fieldset/index.js'
 import { FormInput } from '../../forms/index.js'
 import { Controller } from '../../navigation/index.js'
@@ -56,7 +55,6 @@ import { ButtonBasic } from '../../button/index.js'
 
 const props = defineProps({
   data: Object,
-  provider: String,
 })
 const emits = defineEmits([ 'submit', 'close' ])
 const auth = inject('auth')
@@ -71,9 +69,6 @@ const forms = reactive({
 })
 
 const _edit = computed(() => (!!props.data?.srl))
-const _provider = computed(() => {
-  return props.data?.provider || authProviderLabel[auth.provider.code]
-})
 
 onMounted(async () => {
   await nextTick()
@@ -82,16 +77,17 @@ onMounted(async () => {
 
 async function onSubmit()
 {
+  if (state.processing || !forms.description.trim()) return
   try
   {
     state.processing = true
     if (_edit.value)
     {
-      await editToken(props.data.srl, pureObject(forms))
+      await editToken(props.data.srl, forms)
     }
     else
     {
-      await createToken(pureObject(forms))
+      await createToken(forms)
     }
     emits('submit', _edit.value ? 'edit' : 'create')
   }

@@ -1,68 +1,43 @@
-import ServiceError from '../../extends/ServerError.js'
 import * as api from '../../libs/api.js'
 import * as cookie from '../../libs/cookie.js'
-import { onRequest, onResponse, printMessage } from '../../libs/server.js'
-import { isDev } from '../../libs/server.js'
+import { clearSession, restoreSession } from '../../libs/auth.js'
+import { onRequest, onResponse, printMessage, isDev } from '../../libs/server.js'
 
-const dev = isDev()
-
-/**
- * setCookie
- * @params {Request} req
- * @params {DebugHTTPServer} ctx
- * @return {Promise<Response>}
- */
-export default async function checkOut(req, ctx)
+export default async function checkout(req, ctx)
 {
-  let response
-
-  // trigger request event
   onRequest(req, ctx)
+  const authorization = api.getAuthorization(req)
+  const access = cookie.get(req, 'access')
+  if (!authorization || access !== authorization)
+  {
+    const response = new Response('Session changed.', { status: authorization ? 409 : 401 })
+    onResponse(req, response, ctx)
+    return response
+  }
 
+  let response
   try
   {
-    // get access token and checking
-    const accessToken = api.getAuthorization(req)
-    if (!accessToken)
-    {
-      throw new ServiceError('Not found access token.', { status: 401 })
-    }
-    const accessTokenInCookie = cookie.get(req, 'access')
-    if (!accessTokenInCookie)
-    {
-      throw new ServiceError('Not found accessTokenInCookie.', { status: 401 })
-    }
-    if (accessToken !== accessTokenInCookie)
-    {
-      throw new ServiceError('Mismatch accessToken and accessTokenInCookie.', { status: 401 })
-    }
-
-    // call logout api
-    api.request('/auth/logout/', {
+    const { token } = await restoreSession(req)
+    await api.request('/auth/logout/', {
       request: req,
       method: 'post',
-      headers: { 'Authorization': accessToken },
-    }).catch(() => {})
-
-    // delete cookies
-    cookie.remove(req, 'access')
-    cookie.remove(req, 'refresh')
-
-    // set response
-    response = new Response('Complete check out.')
+      responseType: 'text',
+      headers: { Authorization: token },
+    })
+    response = new Response(null, { status: 204 })
   }
   catch (e)
   {
-    if (dev) printMessage('error', `[${e.status}] ${e.message}`)
-    response = new Response('Failed check out.', {
-      status: e.status,
-      statusText: e.message,
-    })
+    if (isDev()) printMessage('error', e.message)
+    response = e.status === 401
+      ? new Response(null, { status: 204 })
+      : new Response('Failed logout.', { status: e.status || 502 })
   }
-
-  // trigger response event
-  onResponse(req, response, ctx)
-
-  // return response
+  finally
+  {
+    clearSession(req)
+    onResponse(req, response, ctx)
+  }
   return response
 }

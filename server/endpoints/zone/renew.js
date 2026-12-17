@@ -1,67 +1,25 @@
-import ServiceError from '../../extends/ServerError.js'
-import * as api from '../../libs/api.js'
-import * as cookie from '../../libs/cookie.js'
-import { onRequest, onResponse, printMessage } from '../../libs/server.js'
-import { isDev } from '../../libs/server.js'
-import { defaultCookieExpires } from '../../libs/assets.js'
-
-const dev = isDev()
+import { restoreSession, clearSession, sessionResponse } from '../../libs/auth.js'
+import { onRequest, onResponse, printMessage, isDev } from '../../libs/server.js'
 
 export default async function renew(req, ctx)
 {
-  let response
-
-  // trigger request event
   onRequest(req, ctx)
-
+  let response
   try
   {
-    // get refresh token
-    const refreshToken = cookie.get(req, 'refresh')
-    if (!refreshToken)
-    {
-      throw new ServiceError('Not found refresh token.', { status: 401 })
-    }
-
-    // request api
-    const res = await api.request('/auth/renew/', {
-      request: req,
-      method: 'post',
-      body: { 'refresh': refreshToken },
-    })
-    if (!res?.content?.data?.access)
-    {
-      throw new ServiceError('Not found data in response.', { status: res.status || 500 })
-    }
-
-    // save cookie
-    const { access, expires, refresh } = res.content.data
-    const _expires = Number(expires || defaultCookieExpires)
-    cookie.save(req, 'access', access, _expires)
-    if (refresh)
-    {
-      cookie.save(req, 'refresh', refresh, defaultCookieExpires)
-    }
-
-    // set response
-    response = Response.json({
-      message: 'Complete renewed token.',
-      token: access,
-    })
+    // 다른 탭에서 이미 교체한 유효한 쿠키는 그대로 사용한다.
+    const session = await restoreSession(req)
+    response = sessionResponse(session)
   }
   catch (e)
   {
-    if (dev) printMessage('error', `[${e.status}] ${e.message}`)
-    // delete cookies
-    cookie.remove(req, 'access')
-    cookie.remove(req, 'refresh')
-    // set response
-    response = new Response('Failed renewal token.', { status: e.status || 500 })
+    if (isDev()) printMessage('error', e.message)
+    if (e.status === 401) clearSession(req)
+    response = new Response('Failed renew.', { status: e.status || 502 })
   }
-
-  // trigger response event
-  onResponse(req, response, ctx)
-
-  // return response
+  finally
+  {
+    onResponse(req, response, ctx)
+  }
   return response
 }

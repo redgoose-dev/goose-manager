@@ -33,9 +33,9 @@ provide('auth', auth)
 
 const error = ref(undefined)
 const _layout = computed(() => {
-  let layoutName = route.meta.layout || 'default'
+  const layoutName = route.meta.layout || 'default'
   if (!route.name) return null
-  if (!auth.provider) layoutName = 'blank'
+  if (!auth.account && route.name !== 'AuthLogin') return null
   switch (layoutName)
   {
     case 'default':

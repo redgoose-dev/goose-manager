@@ -75,8 +75,13 @@ export async function request(path, options = {}, debug = false)
       ...getClientIpHeaders(request),
     },
     verbose: debug,
+    signal: AbortSignal.timeout(10000),
   }
-  if (body) op.body = formData(body)
+  if (body)
+  {
+    op.headers['Content-Type'] = 'application/json'
+    op.body = JSON.stringify(body)
+  }
   // request
   const res = await fetch(url, op)
   if (!res.ok)
@@ -85,6 +90,7 @@ export async function request(path, options = {}, debug = false)
       status: res.status,
     })
   }
+  if (res.status === 204) return new ServiceResponse(res.status, null)
   // parsing response
   let result
   switch (responseType)
@@ -114,17 +120,4 @@ export async function request(path, options = {}, debug = false)
 export function getAuthorization(req)
 {
   return req.headers.get('authorization') || ''
-}
-
-/**
- * form data
- * @param {object} src
- * @return {FormData}
- */
-function formData(src)
-{
-  if (!src) return null
-  let data = new FormData()
-  Object.keys(src).forEach(o => data.append(o, src[o]))
-  return data
 }
